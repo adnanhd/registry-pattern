@@ -5,7 +5,9 @@
 
 A Python library for name-based class/function registries plus a recursive
 factory that builds object graphs from JSON-friendly envelopes. Pydantic-
-validated, observable, hierarchical, and stdlib-only at the core.
+validated, observable and hierarchical; the core needs only `pydantic` and
+`typing-extensions`. Python 3.8 or later, POSIX only (the meters read
+`/proc` and the journal reporter uses `syslog`).
 
 ## What it gives you
 
@@ -39,17 +41,20 @@ validated, observable, hierarchical, and stdlib-only at the core.
 
 ## Installation
 
+The package is not on PyPI; install it from git or from a checkout:
+
 ```bash
-pip install registry-pattern
+pip install git+https://github.com/adnanhd/registry-pattern.git
+pip install -e .                       # from a checkout
 ```
 
 Core depends only on `pydantic` and `typing-extensions`. Optional extras:
 
 ```bash
-pip install 'registry-pattern[yaml]'   # ConfigFileEngine.yaml loader
-pip install 'registry-pattern[otel]'   # OpenTelemetryReporter
-pip install 'registry-pattern[torch]'  # registry.experimental.torch_compat
-pip install 'registry-pattern[all]'    # everything above + docs / dev
+pip install -e '.[yaml]'    # YAML validator/serializer, ConfigFileEngine, the CLI
+pip install -e '.[otel]'    # OpenTelemetryReporter
+pip install -e '.[torch]'   # registry.experimental.torch_compat
+pip install -e '.[all]'     # everything above + docs / dev
 ```
 
 ## Quick start
@@ -80,7 +85,7 @@ That's it for the smallest path. Everything below is opt-in.
 
 ```python
 build(MLP, {"hidden": 256}, validator="python")     # class + kwargs dict
-build(MLP, "hidden: 256\n", validator="yaml")       # class + raw YAML
+build(MLP, "hidden: 256\n", validator="yaml")       # class + raw YAML ([yaml])
 build("MLP", {"hidden": 256})                       # string name + kwargs
 ```
 
@@ -90,10 +95,14 @@ build("MLP", {"hidden": 256})                       # string name + kwargs
 from registry import serialize
 
 env = serialize(model, serializator="python")
-# -> {"type": "MLP", "data": {"in_features": 784, ...}, "meta": {"checksum": ...}}
+# -> {"type": "MLP", "data": {"hidden": 256}, "meta": {}}
 yaml = serialize(model, serializator="yaml")     # YAML of the envelope
 json = serialize(model, serializator="json")     # JSON of the envelope
 ```
+
+`data` holds the constructor arguments the instance keeps as attributes of
+the same name; `meta` is whatever the registry's `serialize_meta` hook
+writes.
 
 ### Tree-shaped sub-registries
 
@@ -157,6 +166,7 @@ class ResNet50(nn.Module):
 
     def __init__(self, pretrained: bool = True) -> None:
         super().__init__()
+        self.pretrained = pretrained
         weights = tvm.ResNet50_Weights.IMAGENET1K_V2 if pretrained else None
         self.net = tvm.resnet50(weights=weights)
 
@@ -164,12 +174,13 @@ class ResNet50(nn.Module):
         return self.net(x)
 
 
-build("ResNet50", {"pretrained": True}, repo="my.models.cnn")          # CNN check
+model = build("ResNet50", {"pretrained": True}, repo="my.models.cnn")  # CNN check
 build("ResNet50", {"pretrained": True}, repo="my.models.pretrained")   # hash check
 serialize(model, repo="my.models.cnn")
 # -> {"type": "ResNet50", "data": {"pretrained": True},
 #     "meta": {"family": "models", "checksum": "sha256:...", "axis": "cnn"}}
-build("ResNet50", {"pretrained": True}, repo="my.models")              # ambiguous: pick a sub
+build("ResNet50", {"pretrained": True}, repo="my.models")
+# KeyError: 'ResNet50' is ambiguous (found in repos [...]); narrow with repo=...
 ```
 
 #### Cross-arg shape contracts
@@ -188,12 +199,17 @@ function.
 
 ```python
 from typing import Annotated
+
+import torch
+from torch import nn
+
 from registry import FunctionalRegistry, build
-# SameDeviceAs / BoundTo / Checksum / EffectiveLr are downstream markers --
-# copy them from examples/02_factory_pipeline.py or define your own. The
-# library ships only the Protocol contract (ValidateMarker / ComputeMarker)
-# in registry.markers; concrete markers live in YOUR project.
-from .markers import SameDeviceAs, BoundTo, Checksum, EffectiveLr
+# Concrete torch markers ship in torch_compat ([torch] extra); your own
+# markers implement the ValidateMarker / ComputeMarker protocols of
+# registry.markers.
+from registry.experimental.torch_compat import (
+    BoundTo, Checksum, EffectiveLr, SameDeviceAs,
+)
 
 
 class StepRegistry(FunctionalRegistry, repo="my.steps"):
@@ -216,10 +232,24 @@ def train_one_step(
     loss.backward()
     optimizer.step()
     return loss.item()
+
+
+model = nn.Linear(4, 2)
+cfg = {"type": "train_one_step", "data": {
+    "model": model,
+    "batch": (torch.randn(3, 4), torch.tensor([0, 1, 0])),
+    "optimizer": torch.optim.SGD(model.parameters(), lr=0.1),
+    "criterion": nn.CrossEntropyLoss(),
+    "device": "cpu",
+}}
+loss = build(cfg)
+cfg["meta"]   # -> {"model_checksum": "sha256:...", "effective_lr": 0.1}
 ```
 
 Each marker is checked / computed before / after the function call; the
-envelope's meta ends up with `model_checksum`, `effective_lr`, etc.
+envelope's meta ends up with `model_checksum`, `effective_lr`, etc. An
+optimizer over another model's parameters fails `BoundTo` with
+`ValueError: optimizer not bound to 'model'`.
 
 ### Observability: localhost dashboard + journald
 
@@ -307,6 +337,7 @@ The `examples/` directory walks through the major patterns:
 - `03_custom_reporters.py`        -- WandB / TensorBoard reporter extensions
 - `04_one_liner_methods.py`       -- one-liner `from_X` / `to_X` methods via `build` / `serialize`
 - `05_registry_tree_stress.py`    -- 4-level deep tree, diamond MRO, meta_schema escalation, cross-axis $ref
+- `06_torch_profiler_meter.py`    -- `TorchProfilerMeter` writing torch profiler totals into meta
 
 ## CLI
 
@@ -317,14 +348,26 @@ python -m registry build cfg.yaml [--dry-run] [-o out.json] [-v]
 python -m registry run   cfg.yaml [--entry main] [-v]
 ```
 
-## Development
+The config may be JSON, YAML, TOML or XML: one envelope, or a mapping of
+names to envelopes. The CLI imports no user code, so `build` and `run`
+resolve only types already registered when `registry` is imported; for your
+own types call `registry.build` from a script that imports them.
+`--dry-run` lists what would be built without resolving anything.
+
+## Tests
 
 ```bash
 pip install -e '.[dev]'
-pytest -vv --cov
-pyright registry/
+pytest
+```
+
+CI (`.github/workflows/build.yml`) also runs:
+
+```bash
 black --check .
+flake8 registry/ tests/ --ignore=E501,W503,E704
 ruff check registry/ tests/
+pyright registry/
 ```
 
 ## License
