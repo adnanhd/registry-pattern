@@ -1,0 +1,2 @@
+#slot	path	revision	sha256	mode	bytes
+MNIST/raw	datasets:MNIST/raw	f4060597cc16104ae9135c9d03781645ad4f4409	e53e18def22d819d023f6865746eec7103690d00b26131c9af02641b3a8a4edb	ro	22204416

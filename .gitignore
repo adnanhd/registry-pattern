@@ -6,3 +6,4 @@ build/
 dist/
 **/.myrsyncbackup
 **/.borgbackup
+/MNIST/raw/
