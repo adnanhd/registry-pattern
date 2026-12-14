@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>registry-pattern(7)</title>
+<style>
+:root { --text: #222; --page: #fdfdfd; --dim: #666; --box: #f2f2f2; --rule: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #ddd; --page: #181a1b; --dim: #999; --box: #232527; --rule: #3a3d40; }
+}
+html { background: var(--page); color: var(--text); }
+body { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: break-word; }
+header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--dim); font-size: .875rem; }
+header { padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
+footer { margin-top: 3rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+header h1 { margin: 0; font: inherit; }
+h2 { margin: 2rem 0 .5rem; font-size: 1rem; letter-spacing: .05em; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+p { margin: .5rem 0; }
+dt { margin-top: .75rem; }
+dd { margin: 0 0 0 2rem; }
+dd p { margin: .125rem 0; }
+code, pre { font-family: ui-monospace, monospace; font-size: .875rem; }
+pre { padding: .75rem 1rem; overflow-x: auto; background: var(--box); line-height: 1.4; }
+</style>
+</head>
+<body>
+<header><h1>registry-pattern(7)</h1><span>Miscellaneous Information Manual</span><span>registry-pattern(7)</span></header>
+<main>
+<h2 id="name">NAME</h2>
+<p>registry-pattern - name-based registries and a recursive factory that
+builds objects from JSON-friendly envelopes</p>
+<h2 id="synopsis">SYNOPSIS</h2>
+<pre><code>from registry import TypeRegistry, FunctionalRegistry, build, serialize
+
+python -m registry [-V] info
+python -m registry build FILE [--dry-run] [-o OUT] [-v]
+python -m registry run FILE [--entry NAME] [-v]</code></pre>
+<h2 id="description">DESCRIPTION</h2>
+<p>registry-pattern is a Python library with two parts. A registry maps
+names to classes (<code>TypeRegistry</code>) or to functions
+(<code>FunctionalRegistry</code>), and a class registers itself with
+<code>@MyRegistry.register_artifact</code>. The factory
+<code>build</code> takes an envelope, a mapping of <code>type</code>,
+<code>data</code> and <code>meta</code>, picks the registered target by
+name, checks the <code>data</code> against the target's pydantic schema,
+builds nested envelopes first, resolves <code>$ref</code> strings
+against sibling and context scope, calls the target and runs the
+registry hooks. <code>serialize</code> is the inverse: it writes the
+envelope of an instance.</p>
+<p>It is the validation and serialization layer of the pair with
+observer-pattern, which ships the envelopes between threads, processes
+and machines. The core needs Python 3.8 or later, pydantic and
+typing-extensions, and it runs on POSIX only, for the meters read
+<code>/proc</code> and the journal reporter uses
+<code>syslog</code>.</p>
+<h2 id="usage">USAGE</h2>
+<p>Register a class, build it from an envelope, and write the envelope
+back:</p>
+<pre><code>from registry import TypeRegistry, build, serialize
+
+class Shapes(TypeRegistry[object]):
+    pass
+
+@Shapes.register_artifact
+class Circle:
+    def __init__(self, radius: float = 1.0) -&gt; None:
+        self.radius = radius
+
+circle = build({&quot;type&quot;: &quot;Circle&quot;, &quot;data&quot;: {&quot;radius&quot;: 2.5}})
+print(circle.radius)                              # 2.5
+print(serialize(circle, serializator=&quot;python&quot;))
+# {&#39;type&#39;: &#39;Circle&#39;, &#39;data&#39;: {&#39;radius&#39;: 2.5}, &#39;meta&#39;: {}}</code></pre>
+<p><code>data</code> holds the constructor arguments that the instance
+keeps as attributes of the same name, and <code>meta</code> is what the
+<code>serialize_meta</code> hook of the registry writes.
+<code>serializator</code> is <code>"python"</code>, <code>"json"</code>
+or <code>"yaml"</code>, the last with the <code>yaml</code> extra.</p>
+<p><code>build</code> also takes a class with its keyword arguments, or
+a name:</p>
+<pre><code>build(Circle, {&quot;radius&quot;: 2.5}, validator=&quot;python&quot;)
+build(&quot;Circle&quot;, {&quot;radius&quot;: 2.5})
+build(Circle, &quot;radius: 2.5\n&quot;, validator=&quot;yaml&quot;)        # with the yaml extra</code></pre>
+<p>A class with <code>from_yaml</code>, <code>to_yaml</code> and similar
+methods needs only one line for each, a call of <code>build</code> or
+<code>serialize</code>.</p>
+<h2 id="hooks">HOOKS</h2>
+<p>Registries form a tree, and a sub-registry inherits the hooks of its
+parents.</p>
+<dl>
+<dt><code>post_init(cls, instance, meta)</code></dt>
+<dd>
+<p>Runs after the <code>__init__</code> of the target during a build,
+and raises when the instance does not match.</p>
+</dd>
+<dt><code>serialize_meta(cls, instance, meta)</code></dt>
+<dd>
+<p>Runs during <code>serialize</code> and writes provenance into the
+<code>meta</code> of the envelope.</p>
+</dd>
+<dt><code>pre_call</code> and <code>post_call</code></dt>
+<dd>
+<p>Optional hooks that run before and after the call of the target.</p>
+</dd>
+</dl>
+<p><code>resolve(name, repo="prefix")</code> matches a name by prefix or
+exactly across the tree, and a name found in several repositories raises
+a <code>KeyError</code> that asks for a narrower <code>repo</code>.</p>
+<h2 id="observability">OBSERVABILITY</h2>
+<p>Meters write measurements into the <code>meta</code> of the envelope:
+<code>LifetimeMeter</code>, <code>CPUMeter</code>,
+<code>MemoryMeter</code>, <code>IOMeter</code>,
+<code>NetworkMeter</code>, <code>HeapMeter</code> and
+<code>RecursionMeter</code>. Reporters ship events to a sink:
+<code>JournalReporter</code>, <code>HTTPDashboardReporter</code> and
+<code>OpenTelemetryReporter</code>. Meters fire before reporters at
+every stage. With <code>logging.basicConfig(level=logging.INFO)</code>
+every registry creation, registration and build is logged.</p>
+<h2 id="command">COMMAND</h2>
+<dl>
+<dt><strong>python -m registry</strong> [<strong>-V</strong>]
+<strong>info</strong></dt>
+<dd>
+<p>Prints the version, and with <code>info</code> the system information
+of the environment.</p>
+</dd>
+<dt><strong>python -m registry build</strong> <em>FILE</em>
+[<strong>--dry-run</strong>] [<strong>-o</strong> <em>OUT</em>]
+[<strong>-v</strong>]</dt>
+<dd>
+<p>Reads a configuration file, JSON, YAML, TOML or XML, with one
+envelope or a mapping of names to envelopes, and builds what it holds.
+<strong>--dry-run</strong> lists what would be built without resolving
+anything, and <strong>-o</strong> writes the result to <em>OUT</em> as
+JSON.</p>
+</dd>
+<dt><strong>python -m registry run</strong> <em>FILE</em>
+[<strong>--entry</strong> <em>NAME</em>] [<strong>-v</strong>]</dt>
+<dd>
+<p>Loads the file, builds the objects and runs the entry point
+<em>NAME</em>, which is <code>main</code> unless given.</p>
+</dd>
+</dl>
+<p>The command imports no code of yours, so <code>build</code> and
+<code>run</code> resolve only the types that are registered when
+<code>registry</code> is imported. For your own types call
+<code>registry.build</code> from a script that imports them.</p>
+<h2 id="installation">INSTALLATION</h2>
+<pre><code>pip install .                       # from a checkout of the repository
+pip install -e &#39;.[yaml]&#39;            # the same, editable and with an extra</code></pre>
+<p>The extras are <code>yaml</code> for the YAML validator and
+serializer, the configuration engine and the command, <code>otel</code>
+for <code>OpenTelemetryReporter</code>, <code>torch</code> for
+<code>registry.experimental.torch_compat</code>, and <code>all</code>.
+The package is not on PyPI.</p>
+<h2 id="exit-status">EXIT STATUS</h2>
+<p>The library has no exit status. The command exits with 0 when it
+succeeds and 1 when it fails.</p>
+<h2 id="development">DEVELOPMENT</h2>
+<pre><code>make test       # pytest on tests/, the page test included
+make docs       # write man/registry-pattern.7 and site/registry-pattern/index.html from docs/registry-pattern.rst
+make install    # man/registry-pattern.7 into PREFIX/share/man/man7, PREFIX being ~/.local unless given</code></pre>
+<p>docs/registry-pattern.rst is the one source of the man page and the
+site page; pandoc renders both with docs/man.lua and docs/template.html.
+The Sphinx project is docs/autodoc, and it does not read this page. A
+test fails when a committed page differs from what
+<code>make docs</code> would write. registry-pattern is a library, so it
+has no binary of its own and no completions. The <code>torch</code>
+tests need torch and are skipped without it.</p>
+<h2 id="see-also">SEE ALSO</h2>
+<p>observer-pattern(7), factory-pattern(7)</p>
+</main>
+<footer><span>registry-pattern
+0.5.1</span><span></span><span>registry-pattern(7)</span></footer>
+</body>
+</html>

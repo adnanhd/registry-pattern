@@ -1,0 +1,159 @@
+.TH "registry\-pattern" "7" "" "registry\-pattern 0.5.1" "Miscellaneous Information Manual"
+.SH NAME
+registry\-pattern \- name\-based registries and a recursive factory that
+builds objects from JSON\-friendly envelopes
+.SH SYNOPSIS
+.IP
+.EX
+from registry import TypeRegistry, FunctionalRegistry, build, serialize
+
+python \-m registry [\-V] info
+python \-m registry build FILE [\-\-dry\-run] [\-o OUT] [\-v]
+python \-m registry run FILE [\-\-entry NAME] [\-v]
+.EE
+.SH DESCRIPTION
+registry\-pattern is a Python library with two parts.
+A registry maps names to classes (\f[CR]TypeRegistry\f[R]) or to
+functions (\f[CR]FunctionalRegistry\f[R]), and a class registers itself
+with \f[CR]\(atMyRegistry.register_artifact\f[R].
+The factory \f[CR]build\f[R] takes an envelope, a mapping of
+\f[CR]type\f[R], \f[CR]data\f[R] and \f[CR]meta\f[R], picks the
+registered target by name, checks the \f[CR]data\f[R] against the
+target\(aqs pydantic schema, builds nested envelopes first, resolves
+\f[CR]$ref\f[R] strings against sibling and context scope, calls the
+target and runs the registry hooks.
+\f[CR]serialize\f[R] is the inverse: it writes the envelope of an
+instance.
+.PP
+It is the validation and serialization layer of the pair with
+observer\-pattern, which ships the envelopes between threads, processes
+and machines.
+The core needs Python 3.8 or later, pydantic and typing\-extensions, and
+it runs on POSIX only, for the meters read \f[CR]/proc\f[R] and the
+journal reporter uses \f[CR]syslog\f[R].
+.SH USAGE
+Register a class, build it from an envelope, and write the envelope
+back:
+.IP
+.EX
+from registry import TypeRegistry, build, serialize
+
+class Shapes(TypeRegistry[object]):
+    pass
+
+\(atShapes.register_artifact
+class Circle:
+    def __init__(self, radius: float = 1.0) \-> None:
+        self.radius = radius
+
+circle = build({\(dqtype\(dq: \(dqCircle\(dq, \(dqdata\(dq: {\(dqradius\(dq: 2.5}})
+print(circle.radius)                              # 2.5
+print(serialize(circle, serializator=\(dqpython\(dq))
+# {\(aqtype\(aq: \(aqCircle\(aq, \(aqdata\(aq: {\(aqradius\(aq: 2.5}, \(aqmeta\(aq: {}}
+.EE
+.PP
+\f[CR]data\f[R] holds the constructor arguments that the instance keeps
+as attributes of the same name, and \f[CR]meta\f[R] is what the
+\f[CR]serialize_meta\f[R] hook of the registry writes.
+\f[CR]serializator\f[R] is \f[CR]\(dqpython\(dq\f[R],
+\f[CR]\(dqjson\(dq\f[R] or \f[CR]\(dqyaml\(dq\f[R], the last with the
+\f[CR]yaml\f[R] extra.
+.PP
+\f[CR]build\f[R] also takes a class with its keyword arguments, or a
+name:
+.IP
+.EX
+build(Circle, {\(dqradius\(dq: 2.5}, validator=\(dqpython\(dq)
+build(\(dqCircle\(dq, {\(dqradius\(dq: 2.5})
+build(Circle, \(dqradius: 2.5\(rsn\(dq, validator=\(dqyaml\(dq)        # with the yaml extra
+.EE
+.PP
+A class with \f[CR]from_yaml\f[R], \f[CR]to_yaml\f[R] and similar
+methods needs only one line for each, a call of \f[CR]build\f[R] or
+\f[CR]serialize\f[R].
+.SH HOOKS
+Registries form a tree, and a sub\-registry inherits the hooks of its
+parents.
+.PD 0
+.TP
+\f[B]\f[CB]post_init(cls, instance, meta)\f[B]\f[R]
+Runs after the \f[CR]__init__\f[R] of the target during a build, and
+raises when the instance does not match.
+.TP
+\f[B]\f[CB]serialize_meta(cls, instance, meta)\f[B]\f[R]
+Runs during \f[CR]serialize\f[R] and writes provenance into the
+\f[CR]meta\f[R] of the envelope.
+.TP
+\f[B]\f[CB]pre_call\f[B]\f[R] and \f[B]\f[CB]post_call\f[B]\f[R]
+Optional hooks that run before and after the call of the target.
+.PD
+.PP
+\f[CR]resolve(name, repo=\(dqprefix\(dq)\f[R] matches a name by prefix
+or exactly across the tree, and a name found in several repositories
+raises a \f[CR]KeyError\f[R] that asks for a narrower \f[CR]repo\f[R].
+.SH OBSERVABILITY
+Meters write measurements into the \f[CR]meta\f[R] of the envelope:
+\f[CR]LifetimeMeter\f[R], \f[CR]CPUMeter\f[R], \f[CR]MemoryMeter\f[R],
+\f[CR]IOMeter\f[R], \f[CR]NetworkMeter\f[R], \f[CR]HeapMeter\f[R] and
+\f[CR]RecursionMeter\f[R].
+Reporters ship events to a sink: \f[CR]JournalReporter\f[R],
+\f[CR]HTTPDashboardReporter\f[R] and \f[CR]OpenTelemetryReporter\f[R].
+Meters fire before reporters at every stage.
+With \f[CR]logging.basicConfig(level=logging.INFO)\f[R] every registry
+creation, registration and build is logged.
+.SH COMMAND
+.PD 0
+.TP
+\f[B]python \-m registry\f[R] [\f[B]\-V\f[R]] \f[B]info\f[R]
+Prints the version, and with \f[CR]info\f[R] the system information of
+the environment.
+.TP
+\f[B]python \-m registry build\f[R] \f[I]FILE\f[R] [\f[B]\-\-dry\-run\f[R]] [\f[B]\-o\f[R] \f[I]OUT\f[R]] [\f[B]\-v\f[R]]
+Reads a configuration file, JSON, YAML, TOML or XML, with one envelope
+or a mapping of names to envelopes, and builds what it holds.
+\f[B]\-\-dry\-run\f[R] lists what would be built without resolving
+anything, and \f[B]\-o\f[R] writes the result to \f[I]OUT\f[R] as JSON.
+.TP
+\f[B]python \-m registry run\f[R] \f[I]FILE\f[R] [\f[B]\-\-entry\f[R] \f[I]NAME\f[R]] [\f[B]\-v\f[R]]
+Loads the file, builds the objects and runs the entry point
+\f[I]NAME\f[R], which is \f[CR]main\f[R] unless given.
+.PD
+.PP
+The command imports no code of yours, so \f[CR]build\f[R] and
+\f[CR]run\f[R] resolve only the types that are registered when
+\f[CR]registry\f[R] is imported.
+For your own types call \f[CR]registry.build\f[R] from a script that
+imports them.
+.SH INSTALLATION
+.IP
+.EX
+pip install .                       # from a checkout of the repository
+pip install \-e \(aq.[yaml]\(aq            # the same, editable and with an extra
+.EE
+.PP
+The extras are \f[CR]yaml\f[R] for the YAML validator and serializer,
+the configuration engine and the command, \f[CR]otel\f[R] for
+\f[CR]OpenTelemetryReporter\f[R], \f[CR]torch\f[R] for
+\f[CR]registry.experimental.torch_compat\f[R], and \f[CR]all\f[R].
+The package is not on PyPI.
+.SH EXIT STATUS
+The library has no exit status.
+The command exits with 0 when it succeeds and 1 when it fails.
+.SH DEVELOPMENT
+.IP
+.EX
+make test       # pytest on tests/, the page test included
+make docs       # write man/registry\-pattern.7 and site/registry\-pattern/index.html from docs/registry\-pattern.rst
+make install    # man/registry\-pattern.7 into PREFIX/share/man/man7, PREFIX being \(ti/.local unless given
+.EE
+.PP
+docs/registry\-pattern.rst is the one source of the man page and the
+site page; pandoc renders both with docs/man.lua and docs/template.html.
+The Sphinx project is docs/autodoc, and it does not read this page.
+A test fails when a committed page differs from what
+\f[CR]make docs\f[R] would write.
+registry\-pattern is a library, so it has no binary of its own and no
+completions.
+The \f[CR]torch\f[R] tests need torch and are skipped without it.
+.SH SEE ALSO
+observer\-pattern(7), factory\-pattern(7)
