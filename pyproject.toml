@@ -79,7 +79,7 @@ all = [
 [project.urls]
 Homepage = "https://github.com/adnanhd/registry-pattern"
 Repository = "https://github.com/adnanhd/registry-pattern"
-Documentation = "https://registry-pattern.readthedocs.io/"
+Documentation = "https://adnanhd.github.io/docs/pylibs/registry-pattern/"
 Issues = "https://github.com/adnanhd/registry-pattern/issues"
 
 [tool.setuptools]
