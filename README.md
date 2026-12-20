@@ -1,15 +1,16 @@
-# Registry Pattern
+# registry-pattern
 
 [![Build Status](https://github.com/adnanhd/registry-pattern/actions/workflows/build.yml/badge.svg)](https://github.com/adnanhd/registry-pattern/actions/workflows/build.yml)
 [![codecov](https://codecov.io/gh/adnanhd/registry-pattern/branch/main/graph/badge.svg)](https://codecov.io/gh/adnanhd/registry-pattern)
 
-A Python library for name-based class/function registries plus a recursive
-factory that builds object graphs from JSON-friendly envelopes. Pydantic-
-validated, observable and hierarchical; the core needs only `pydantic` and
-`typing-extensions`. Python 3.8 or later, POSIX only (the meters read
-`/proc` and the journal reporter uses `syslog`).
+Name-based class and function registries, and a recursive factory that builds object graphs from JSON-friendly
+envelopes.
 
-## What it gives you
+It is Pydantic-validated, observable and hierarchical; the core needs only `pydantic` and `typing-extensions`. Python
+3.8 or later, POSIX only (the meters read `/proc` and the journal reporter uses `syslog`). `docs/registry-pattern.rst`
+is the man page, `registry-pattern(7)`.
+
+## Components
 
 - **Registries**: `TypeRegistry[T]` and `FunctionalRegistry` -- declare a
   registry with a dotted `repo` path; classes / functions register themselves
@@ -39,13 +40,14 @@ validated, observable and hierarchical; the core needs only `pydantic` and
 - **stdlib logging**: `logging.basicConfig(level=INFO)` is enough to see
   every registry creation, artifact registration, and build event.
 
-## Installation
+## Install
 
 The package is not on PyPI; install it from git or from a checkout:
 
 ```bash
 pip install git+https://github.com/adnanhd/registry-pattern.git
 pip install -e .                       # from a checkout
+make install                           # the man page registry-pattern(7), into ~/.local/share/man/man7 or MAN7DIR
 ```
 
 Core depends only on `pydantic` and `typing-extensions`. Optional extras:
@@ -57,7 +59,7 @@ pip install -e '.[torch]'   # registry.experimental.torch_compat
 pip install -e '.[all]'     # everything above + docs / dev
 ```
 
-## Quick start
+## Usage
 
 ```python
 import torch.nn as nn
@@ -299,7 +301,7 @@ class MyConfig:
 
 No bespoke `add_args` / `from_args` / `to_config` triplets per class.
 
-## API at a glance
+## API
 
 ```python
 from registry import (
@@ -339,7 +341,7 @@ The `examples/` directory walks through the major patterns:
 - `05_registry_tree_stress.py`    -- 4-level deep tree, diamond MRO, meta_schema escalation, cross-axis $ref
 - `06_torch_profiler_meter.py`    -- `TorchProfilerMeter` writing torch profiler totals into meta
 
-## CLI
+## Commands
 
 ```bash
 python -m registry --version              # version
@@ -348,13 +350,15 @@ python -m registry build cfg.yaml [--dry-run] [-o out.json] [-v]
 python -m registry run   cfg.yaml [--entry main] [-v]
 ```
 
-The config may be JSON, YAML, TOML or XML: one envelope, or a mapping of
-names to envelopes. The CLI imports no user code, so `build` and `run`
+The command exits with 0 when it succeeds and 1 when it fails; the library has no exit status.
+
+The config file may be JSON, YAML, TOML or XML: one envelope, or a mapping of
+names to envelopes. It is the only configuration; the library reads no environment variable. The CLI imports no user code, so `build` and `run`
 resolve only types already registered when `registry` is imported; for your
 own types call `registry.build` from a script that imports them.
 `--dry-run` lists what would be built without resolving anything.
 
-## Tests
+## Development
 
 ```bash
 pip install -e '.[dev]'
