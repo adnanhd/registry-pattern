@@ -42,14 +42,14 @@ python -m registry run FILE [--entry NAME] [-v]</code></pre>
 <p>registry-pattern is a Python library with two parts. A registry maps
 names to classes (<code>TypeRegistry</code>) or to functions
 (<code>FunctionalRegistry</code>), and a class registers itself with
-<code>@MyRegistry.register_artifact</code>. The factory
-<code>build</code> takes an envelope, a mapping of <code>type</code>,
-<code>data</code> and <code>meta</code>, picks the registered target by
-name, checks the <code>data</code> against the target's pydantic schema,
-builds nested envelopes first, resolves <code>$ref</code> strings
-against sibling and context scope, calls the target and runs the
-registry hooks. <code>serialize</code> is the inverse: it writes the
-envelope of an instance.</p>
+<code>@MyRegistry.register_artifact</code>.</p>
+<p>The factory <code>build</code> takes an envelope, a mapping of
+<code>type</code>, <code>data</code> and <code>meta</code>, picks the
+registered target by name, checks the <code>data</code> against the
+target's pydantic schema, builds nested envelopes first, resolves
+<code>$ref</code> strings against sibling and context scope, calls the
+target and runs the registry hooks. <code>serialize</code> is the
+inverse and writes the envelope of an instance.</p>
 <p>It is the validation and serialization layer of the pair with
 observer-pattern, which ships the envelopes between threads, processes
 and machines. The core needs Python 3.8 or later, pydantic and
@@ -115,9 +115,10 @@ a <code>KeyError</code> that asks for a narrower <code>repo</code>.</p>
 <code>NetworkMeter</code>, <code>HeapMeter</code> and
 <code>RecursionMeter</code>. Reporters ship events to a sink:
 <code>JournalReporter</code>, <code>HTTPDashboardReporter</code> and
-<code>OpenTelemetryReporter</code>. Meters fire before reporters at
-every stage. With <code>logging.basicConfig(level=logging.INFO)</code>
-every registry creation, registration and build is logged.</p>
+<code>OpenTelemetryReporter</code>.</p>
+<p>Meters fire before reporters at every stage. With
+<code>logging.basicConfig(level=logging.INFO)</code> every registry
+creation, registration and build is logged.</p>
 <h2 id="command">COMMAND</h2>
 <dl>
 <dt><strong>python -m registry</strong> [<strong>-V</strong>]
@@ -166,9 +167,10 @@ make install    # man/registry-pattern.7 into PREFIX/share/man/man7, PREFIX bein
 site page; pandoc renders both with docs/man.lua and docs/template.html.
 The Sphinx project is docs/autodoc, and it does not read this page. A
 test fails when a committed page differs from what
-<code>make docs</code> would write. registry-pattern is a library, so it
-has no binary of its own and no completions. The <code>torch</code>
-tests need torch and are skipped without it.</p>
+<code>make docs</code> would write.</p>
+<p>registry-pattern is a library, so it has no binary of its own and no
+completions. The <code>torch</code> tests need torch and are skipped
+without it.</p>
 <h2 id="see-also">SEE ALSO</h2>
 <p>observer-pattern(7), factory-pattern(7)</p>
 </main>

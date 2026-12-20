@@ -25,10 +25,11 @@ DESCRIPTION
 registry-pattern is a Python library with two parts.
 A registry maps names to classes (``TypeRegistry``) or to functions (``FunctionalRegistry``), and a class registers
 itself with ``@MyRegistry.register_artifact``.
+
 The factory ``build`` takes an envelope, a mapping of ``type``, ``data`` and ``meta``, picks the registered target
 by name, checks the ``data`` against the target's pydantic schema, builds nested envelopes first, resolves ``$ref``
 strings against sibling and context scope, calls the target and runs the registry hooks.
-``serialize`` is the inverse: it writes the envelope of an instance.
+``serialize`` is the inverse and writes the envelope of an instance.
 
 It is the validation and serialization layer of the pair with observer-pattern, which ships the envelopes between
 threads, processes and machines.
@@ -91,6 +92,7 @@ OBSERVABILITY
 Meters write measurements into the ``meta`` of the envelope: ``LifetimeMeter``, ``CPUMeter``, ``MemoryMeter``,
 ``IOMeter``, ``NetworkMeter``, ``HeapMeter`` and ``RecursionMeter``.
 Reporters ship events to a sink: ``JournalReporter``, ``HTTPDashboardReporter`` and ``OpenTelemetryReporter``.
+
 Meters fire before reporters at every stage.
 With ``logging.basicConfig(level=logging.INFO)`` every registry creation, registration and build is logged.
 
@@ -143,6 +145,7 @@ docs/registry-pattern.rst is the one source of the man page and the site page; p
 docs/template.html.
 The Sphinx project is docs/autodoc, and it does not read this page.
 A test fails when a committed page differs from what ``make docs`` would write.
+
 registry-pattern is a library, so it has no binary of its own and no completions.
 The ``torch`` tests need torch and are skipped without it.
 

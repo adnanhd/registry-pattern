@@ -16,13 +16,14 @@ registry\-pattern is a Python library with two parts.
 A registry maps names to classes (\f[CR]TypeRegistry\f[R]) or to
 functions (\f[CR]FunctionalRegistry\f[R]), and a class registers itself
 with \f[CR]\(atMyRegistry.register_artifact\f[R].
+.PP
 The factory \f[CR]build\f[R] takes an envelope, a mapping of
 \f[CR]type\f[R], \f[CR]data\f[R] and \f[CR]meta\f[R], picks the
 registered target by name, checks the \f[CR]data\f[R] against the
 target\(aqs pydantic schema, builds nested envelopes first, resolves
 \f[CR]$ref\f[R] strings against sibling and context scope, calls the
 target and runs the registry hooks.
-\f[CR]serialize\f[R] is the inverse: it writes the envelope of an
+\f[CR]serialize\f[R] is the inverse and writes the envelope of an
 instance.
 .PP
 It is the validation and serialization layer of the pair with
@@ -98,6 +99,7 @@ Meters write measurements into the \f[CR]meta\f[R] of the envelope:
 \f[CR]RecursionMeter\f[R].
 Reporters ship events to a sink: \f[CR]JournalReporter\f[R],
 \f[CR]HTTPDashboardReporter\f[R] and \f[CR]OpenTelemetryReporter\f[R].
+.PP
 Meters fire before reporters at every stage.
 With \f[CR]logging.basicConfig(level=logging.INFO)\f[R] every registry
 creation, registration and build is logged.
@@ -152,6 +154,7 @@ site page; pandoc renders both with docs/man.lua and docs/template.html.
 The Sphinx project is docs/autodoc, and it does not read this page.
 A test fails when a committed page differs from what
 \f[CR]make docs\f[R] would write.
+.PP
 registry\-pattern is a library, so it has no binary of its own and no
 completions.
 The \f[CR]torch\f[R] tests need torch and are skipped without it.
