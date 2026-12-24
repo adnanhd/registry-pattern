@@ -27,8 +27,8 @@ target and runs the registry hooks.
 instance.
 .PP
 It is the validation and serialization layer of the pair with
-observer\-pattern, which ships the envelopes between threads, processes
-and machines.
+eventforge, which ships the envelopes between threads, processes and
+machines.
 The core needs Python 3.8 or later, pydantic and typing\-extensions, and
 it runs on POSIX only, for the meters read \f[CR]/proc\f[R] and the
 journal reporter uses \f[CR]syslog\f[R].
@@ -159,4 +159,4 @@ registry\-pattern is a library, so it has no binary of its own and no
 completions.
 The \f[CR]torch\f[R] tests need torch and are skipped without it.
 .SH SEE ALSO
-observer\-pattern(7), factory\-pattern(7)
+eventforge(7), factory\-pattern(7)

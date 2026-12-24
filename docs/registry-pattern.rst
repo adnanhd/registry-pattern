@@ -31,7 +31,7 @@ by name, checks the ``data`` against the target's pydantic schema, builds nested
 strings against sibling and context scope, calls the target and runs the registry hooks.
 ``serialize`` is the inverse and writes the envelope of an instance.
 
-It is the validation and serialization layer of the pair with observer-pattern, which ships the envelopes between
+It is the validation and serialization layer of the pair with eventforge, which ships the envelopes between
 threads, processes and machines.
 The core needs Python 3.8 or later, pydantic and typing-extensions, and it runs on POSIX only, for the meters read
 ``/proc`` and the journal reporter uses ``syslog``.
@@ -152,4 +152,4 @@ The ``torch`` tests need torch and are skipped without it.
 SEE ALSO
 ========
 
-observer-pattern(7), factory-pattern(7)
+eventforge(7), factory-pattern(7)

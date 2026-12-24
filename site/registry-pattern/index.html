@@ -51,8 +51,8 @@ target's pydantic schema, builds nested envelopes first, resolves
 target and runs the registry hooks. <code>serialize</code> is the
 inverse and writes the envelope of an instance.</p>
 <p>It is the validation and serialization layer of the pair with
-observer-pattern, which ships the envelopes between threads, processes
-and machines. The core needs Python 3.8 or later, pydantic and
+eventforge, which ships the envelopes between threads, processes and
+machines. The core needs Python 3.8 or later, pydantic and
 typing-extensions, and it runs on POSIX only, for the meters read
 <code>/proc</code> and the journal reporter uses
 <code>syslog</code>.</p>
@@ -172,7 +172,7 @@ test fails when a committed page differs from what
 completions. The <code>torch</code> tests need torch and are skipped
 without it.</p>
 <h2 id="see-also">SEE ALSO</h2>
-<p>observer-pattern(7), factory-pattern(7)</p>
+<p>eventforge(7), factory-pattern(7)</p>
 </main>
 <footer><span>registry-pattern
 0.5.1</span><span></span><span>registry-pattern(7)</span></footer>
